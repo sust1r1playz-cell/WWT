@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weekly Weight Tracker</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --primary-color: #4a90e2;
+            --success-color: #2ec4b6;
+            --danger-color: #e71d36;
+            --border-radius: 12px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2b2d42;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 24px;
+            border-radius: var(--border-radius);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="number"] {
+            flex: 1;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--primary-color);
+        }
+
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #357abd;
+        }
+
+        .metric {
+            margin: 16px 0;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .metric:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .metric-title {
+            font-size: 14px;
+            color: #7d8597;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 4px;
+        }
+
+        .metric-value {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .history-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .clear-btn {
+            background-color: transparent;
+            color: #aaafb8;
+            font-size: 12px;
+            padding: 5px 10px;
+            margin-top: 10px;
+            width: 100%;
+            text-align: center;
+        }
+        
+        .clear-btn:hover {
+            background-color: #fff1f2;
+            color: var(--danger-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Weight Tracker</h1>
+
+    <!-- Input Section -->
+    <div class="card">
+        <div class="input-group">
+            <input type="number" id="weightInput" step="0.1" placeholder="Enter weight in lbs" min="0">
+            <button onclick="logWeight()">Log Weight</button>
+        </div>
+    </div>
+
+    <!-- Dashboard Section -->
+    <div class="card" id="dashboard" style="display: none;">
+        <div class="metric">
+            <div class="metric-title">Weekly Change</div>
+            <div class="metric-value" id="weeklyChange">-</div>
+        </div>
+        <div class="metric">
+            <div class="metric-title">Goal Status (Target: 140 lbs)</div>
+            <div class="metric-value" id="goalStatus">-</div>
+        </div>
+        <div class="metric">
+            <div class="metric-title">6-Month Projection</div>
+            <div class="metric-value" id="projection">-</div>
+        </div>
+    </div>
+
+    <!-- History Section -->
+    <div class="card" id="historyCard" style="display: none;">
+        <div class="metric-title" style="margin-bottom: 10px;">Log History</div>
+        <ul class="history-list" id="historyList"></ul>
+        <button class="clear-btn" onclick="clearData()">Reset All Data</button>
+    </div>
+</div>
+
+<script>
+    const GOAL_WEIGHT = 140.0;
+    const WEEKS_IN_6_MONTHS = 26;
+
+    let weightHistory = JSON.parse(localStorage.getItem('weightHistory')) || [];
+    updateUI();
+
+    function logWeight() {
+        const input = document.getElementById('weightInput');
+        const weight = parseFloat(input.value);
+
+        if (isNaN(weight) || weight <= 0) {
+            alert("Please enter a valid weight number.");
+            return;
+        }
+
+        const today = new Date().toLocaleDateString();
+        weightHistory.push({ date: today, weight: weight });
+        
+        localStorage.setItem('weightHistory', JSON.stringify(weightHistory));
+        input.value = '';
+        updateUI();
+    }
+
+    function updateUI() {
+        const dashboard = document.getElementById('dashboard');
+        const historyCard = document.getElementById('historyCard');
+        const historyList = document.getElementById('historyList');
+
+        if (weightHistory.length === 0) {
+            dashboard.style.display = 'none';
+            historyCard.style.display = 'none';
+            return;
+        }
+
+        dashboard.style.display = 'block';
+        historyCard.style.display = 'block';
+
+        const current = weightHistory[weightHistory.length - 1].weight;
+        
+        // 1. Calculate Weekly Change
+        const weeklyChangeEl = document.getElementById('weeklyChange');
+        if (weightHistory.length > 1) {
+            const lastWeek = weightHistory[weightHistory.length - 2].weight;
+            const diff = current - lastWeek;
+            if (diff < 0) {
+                weeklyChangeEl.innerHTML = `📉 Lost <span style="color: var(--success-color)">${Math.abs(diff).toFixed(1)} lbs</span> since last week`;
+            } else if (diff > 0) {
+                weeklyChangeEl.innerHTML = `🔺 Gained <span style="color: var(--danger-color)">${diff.toFixed(1)} lbs</span> since last week`;
+            } else {
+                weeklyChangeEl.innerHTML = `➡️ No change from last week`;
+            }
+        } else {
+            weeklyChangeEl.textContent = "Baseline established. Check back next week!";
+        }
+
+        // 2. Goal Status
+        const goalStatusEl = document.getElementById('goalStatus');
+        if (current > GOAL_WEIGHT) {
+            const distance = current - GOAL_WEIGHT;
+            goalStatusEl.textContent = `🎯 ${distance.toFixed(1)} lbs away from your goal.`;
+        } else {
+            goalStatusEl.textContent = `🎉 You hit your goal! (${current.toFixed(1)} lbs)`;
+        }
+
+        // 3. Pace & 6-Month Projection
+        const projectionEl = document.getElementById('projection');
+        if (weightHistory.length > 1) {
+            const initial = weightHistory[0].weight;
+            const totalWeeks = weightHistory.length - 1;
+            const overallDiff = current - initial;
+            const avgWeeklyPace = overallDiff / totalWeeks;
+
+            if (avgWeeklyPace < 0) {
+                const projectedWeight = current + (avgWeeklyPace * WEEKS_IN_6_MONTHS);
+                projectionEl.innerHTML = `🔮 At your pace of <b>${Math.abs(avgWeeklyPace).toFixed(1)} lbs/week</b>, you'll be at <b>${projectedWeight.toFixed(1)} lbs</b> in 6 months.`;
+            } else {
+                projectionEl.textContent = "Maintain a steady loss pace to see your 6-month projections.";
+            }
+        } else {
+            projectionEl.textContent = "Projections unlock after your second weekly log.";
+        }
+
+        // 4. Render History List
+        historyList.innerHTML = '';
+        [...weightHistory].reverse().forEach(entry => {
+            const li = document.createElement('li');
+            li.className = 'history-item';
+            li.innerHTML = `<span>${entry.date}</span> <strong>${entry.weight.toFixed(1)} lbs</strong>`;
+            historyList.appendChild(li);
+        });
+    }
+
+    function clearData() {
+        if (confirm("Are you sure you want to delete all weight history? This cannot be undone.")) {
+            localStorage.removeItem('weightHistory');
+            weightHistory = [];
+            updateUI();
+        }
+    }
+</script>
+
+</body>
+</html>
